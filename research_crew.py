@@ -1,10 +1,7 @@
 import os
 
 from crewai import Agent, Task, Crew, Process, LLM
-from crewai_tools import (
-    SerperDevTool,
-    DuckDuckGoSearchTool
-)
+from crewai_tools import DuckDuckGoSearchTool
 
 
 def run_research(topic):
