@@ -1,7 +1,7 @@
 import os
 import streamlit as st
 
-from research_crew import run_research
+from src.research_agent import run_research
 
 
 # Page configuration
