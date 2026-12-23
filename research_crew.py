@@ -1,3 +1,4 @@
+```python
 import os
 
 from crewai import Agent, Task, Crew, Process, LLM
@@ -13,7 +14,7 @@ class SearchInput(BaseModel):
     )
 
 
-# Custom DuckDuckGo tool
+# Custom DuckDuckGo search tool
 class DuckDuckGoTool(BaseTool):
 
     name: str = "DuckDuckGo Search"
@@ -59,17 +60,20 @@ class DuckDuckGoTool(BaseTool):
 
 def run_research(topic):
 
-    if not os.getenv("GROQ_API_KEY"):
-        raise ValueError("GROQ_API_KEY is missing.")
+    # Check Gemini API key
+    api_key = os.getenv("GEMINI_API_KEY")
 
-    # Initialize Groq LLM
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is missing.")
+
+    # Initialize Google Gemini LLM
     llm = LLM(
         model="gemini/gemini-2.5-flash",
-        api_key=os.getenv("GEMINI_API_KEY"),
+        api_key=api_key,
         temperature=0.3
     )
 
-    # Initialize search tool
+    # Initialize DuckDuckGo search tool
     search_tool = DuckDuckGoTool()
 
     # Create a single research agent
@@ -164,3 +168,4 @@ def run_research(topic):
     )
 
     return result.raw
+```
