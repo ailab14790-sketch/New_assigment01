@@ -1,88 +1,161 @@
 import os
 
 from crewai import Agent, Task, Crew, Process, LLM
-from crewai_tools import DuckDuckGoSearchTool
+from crewai.tools import BaseTool
+from pydantic import BaseModel, Field
+from ddgs import DDGS
+
+
+# Input format for our search tool
+class SearchInput(BaseModel):
+    query: str = Field(
+        description="The topic or question to search on the internet"
+    )
+
+
+# Custom DuckDuckGo tool
+class DuckDuckGoTool(BaseTool):
+
+    name: str = "DuckDuckGo Search"
+
+    description: str = (
+        "Search the internet using DuckDuckGo "
+        "and return relevant search results with URLs."
+    )
+
+    args_schema: type[BaseModel] = SearchInput
+
+    def _run(self, query: str) -> str:
+
+        try:
+            results = DDGS().text(
+                query,
+                max_results=5,
+                backend="duckduckgo"
+            )
+
+            if not results:
+                return "No search results found."
+
+            formatted_results = []
+
+            for result in results:
+
+                formatted_results.append(
+                    f"""
+                    Title: {result.get('title', 'N/A')}
+
+                    URL: {result.get('href', 'N/A')}
+
+                    Description: {result.get('body', 'N/A')}
+                    """
+                )
+
+            return "\n".join(formatted_results)
+
+        except Exception as e:
+            return f"Search error: {str(e)}"
 
 
 def run_research(topic):
 
-    # Connect to Groq
+    if not os.getenv("GROQ_API_KEY"):
+        raise ValueError("GROQ_API_KEY is missing.")
+
+    # Initialize Groq LLM
     llm = LLM(
         model="groq/openai/gpt-oss-120b",
         api_key=os.getenv("GROQ_API_KEY"),
         temperature=0.3
     )
 
-    # Create free web search tool
-    search_tool = DuckDuckGoSearchTool()
+    # Initialize search tool
+    search_tool = DuckDuckGoTool()
 
-    # Create one research agent
+    # Create a single research agent
     researcher = Agent(
-        role="AI Research Analyst",
+
+        role="Professional AI Research Analyst",
 
         goal=(
-            "Research the given topic using reliable "
-            "web sources and produce a detailed report."
+            "Research the user's topic using web search "
+            "and produce an accurate, informative report."
         ),
 
         backstory=(
             "You are an experienced research analyst. "
-            "You collect information, understand complex "
-            "topics, and explain findings in simple language."
+            "You specialize in finding useful information, "
+            "analyzing research findings, and explaining "
+            "complex topics in simple language."
         ),
 
         llm=llm,
 
         tools=[search_tool],
 
-        verbose=True,
+        verbose=False,
 
-        allow_delegation=False
+        allow_delegation=False,
+
+        max_iter=8
+
     )
 
-    # Create research task
+    # Define research task
     research_task = Task(
+
         description="""
-        Research the following topic:
+        Research this topic:
 
         {topic}
 
-        Instructions:
+        Follow these instructions:
 
-        1. Search the internet for relevant information.
-        2. Identify important facts and developments.
-        3. Use multiple relevant sources where possible.
-        4. Explain the topic in simple language.
-        5. Organize the research using headings.
-        6. Include advantages and disadvantages where relevant.
-        7. Provide a conclusion.
-        8. Include source URLs when available.
-        9. Never invent facts or references.
+        1. Search the internet using DuckDuckGo.
+        2. Search for relevant and reliable information.
+        3. Analyze the collected search results.
+        4. Explain the topic in detail.
+        5. Use simple and understandable language.
+        6. Include important facts and findings.
+        7. Discuss advantages and disadvantages where relevant.
+        8. Organize the report using clear headings.
+        9. Provide a conclusion.
+        10. Include source URLs from actual search results.
 
-        Write a detailed and well-structured research report.
+        Important:
+        - Do not invent information.
+        - Do not invent source URLs.
+        - Clearly mention when information is uncertain.
+        - Distinguish current information from older findings.
         """,
 
         expected_output="""
-        A complete research report containing:
+        A detailed research report with these sections:
 
-        - Introduction
-        - Background
-        - Main Findings
-        - Detailed Explanation
-        - Advantages and Disadvantages
-        - Conclusion
-        - References with URLs
+        1. Introduction
+        2. Background
+        3. Main Research Findings
+        4. Detailed Explanation
+        5. Advantages and Disadvantages
+        6. Conclusion
+        7. References and Source URLs
         """,
 
         agent=researcher
+
     )
 
-    # Create Crew
+    # Create a single-agent crew
     crew = Crew(
+
         agents=[researcher],
+
         tasks=[research_task],
+
         process=Process.sequential,
-        verbose=True
+
+        verbose=False
+
     )
 
     # Execute research
@@ -90,4 +163,4 @@ def run_research(topic):
         inputs={"topic": topic}
     )
 
-    return str(result)
+    return result.raw
