@@ -64,8 +64,8 @@ def run_research(topic):
 
     # Initialize Groq LLM
     llm = LLM(
-        model="groq/openai/gpt-oss-120b",
-        api_key=os.getenv("GROQ_API_KEY"),
+        model="gemini/gemini-2.5-flash",
+        api_key=os.getenv("GEMINI_API_KEY"),
         temperature=0.3
     )
 
